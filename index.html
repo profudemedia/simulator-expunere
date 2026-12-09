@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14161b">
+<title>Simulator de expunere</title>
+<meta name="claude:search" content="An exposure simulator for photography classes: pick a scene and its lighting, then set focal length, sensor size, focus distance, shutter speed, aperture and ISO and watch the image change live. It shows brightness, motion blur, camera shake, noise, depth of field and field of view, with a top-down diagram and a light meter. Dark camera-app style interface with graded challenges, like a virtual DSLR trainer.">
+<link rel="stylesheet" href="css/app.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <div class="brand-title">Simulator de expunere</div>
+        <div class="brand-sub" id="sub">—</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btnMeasure" class="tbtn toggle on" title="Arată măsurătorile în imagine">Măsurători</button>
+      <button id="btnSetups" class="tbtn hide-s">Setări</button>
+      <button id="btnGloss" class="tbtn hide-s">Glosar</button>
+      <button id="btnAbout" class="tbtn hide-s" aria-label="Despre">?</button>
+      <button id="btnSend" class="tbtn send">Trimite</button>
+    </div>
+  </header>
+
+  <main id="views">
+    <section id="camPanel" class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Imaginea camerei</span>
+        <div class="panel-tools">
+          <button id="btnWarn" class="chip toggle" title="Marchează zonele arse (roșu) și înecate (albastru)">Zone arse</button>
+          <button id="btnGrid" class="chip toggle">Grilă</button>
+          <button id="btnShot" class="chip">Captură</button>
+          <button id="btnMaxCam" class="chip" aria-label="Mărește">⤢</button>
+        </div>
+      </div>
+      <div id="camStage" class="stage"><div id="hud"></div></div>
+    </section>
+    <section id="planPanel" class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Imagine de sus</span>
+        <div class="panel-tools">
+          <button id="btnMaxPlan" class="chip" aria-label="Mărește">⤢</button>
+        </div>
+      </div>
+      <div class="stage"><canvas id="plan"></canvas><div id="planInfo"></div></div>
+    </section>
+  </main>
+
+  <section id="dock">
+    <nav id="tabs">
+      <button data-tab="prov" class="on">Provocare</button>
+      <button data-tab="scena">Scenă</button>
+      <button data-tab="obiectiv">Obiectiv</button>
+      <button data-tab="expunere">Expunere</button>
+      <span class="spacer"></span>
+      <button class="dock-toggle" id="btnDock" aria-label="Ascunde panoul">▾</button>
+    </nav>
+    <div id="tabBody"></div>
+  </section>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-card">
+      <div class="sheet-head"><h2 id="sheetTitle"></h2><button id="sheetClose" class="x" aria-label="Închide">✕</button></div>
+      <div id="sheetBody" class="sheet-body"></div>
+      <div id="sheetFoot" class="sheet-foot" hidden></div>
+    </div>
+  </div>
+  <div id="toast" role="status"></div>
+</div>
+<script src="js/vendor/qrcode.js"></script>
+<script src="js/config.js"></script>
+<script src="js/lang.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/challenges.js"></script>
+<script src="js/app.js"></script>
+<script src="js/web.js"></script>
+</body>
+</html>

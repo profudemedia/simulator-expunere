@@ -1,0 +1,26 @@
+{
+  "rules": {
+    "sesiuni": {
+      "$h": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "$h.length === 32"
+      }
+    },
+    "sesiuni_acces": {
+      ".read": "auth != null",
+      ".indexOn": [".value"],
+      "$h": {
+        ".write": "auth != null",
+        ".validate": "newData.isNumber()"
+      }
+    },
+    "clase": {
+      "$c": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "$c.length === 4"
+      }
+    }
+  }
+}
