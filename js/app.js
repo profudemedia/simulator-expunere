@@ -266,6 +266,59 @@
     draw(); live.push(draw);
     return s;
   }
+  // rotița (ca pe aparat): o riglă de valori care alunecă sub un reper fix; fiecare treaptă are lățime fixă,
+  // deci pe telefon nu sare mai multe trepte deodată. Se trage, se atinge o valoare sau se folosește − / +.
+  function dial(label, labels, get, set, hint, opts) {
+    opts = opts || {};
+    const STEP = 46, last = labels.length - 1;
+    const min = () => (opts.min ? opts.min() : 0);
+    const val = H('span', { class: 'val', 'data-notr': true });
+    const track = H('div', { class: 'dial-track' });
+    labels.forEach((t, i) => track.appendChild(H('span', { class: 'dial-v' + (i % 3 === 0 ? ' maj' : ''), 'data-i': i, 'data-notr': true }, t)));
+    const strip = H('div', { class: 'dial', tabindex: 0, role: 'slider', 'aria-label': label }, track, H('i', { class: 'dial-mark' }));
+    const place = (frac) => {
+      const i = get(), w = strip.clientWidth || 260;
+      track.style.transform = `translateX(${w / 2 - STEP / 2 - (i + (frac || 0)) * STEP}px)`;
+      Array.from(track.children).forEach((s, j) => { s.classList.toggle('on', j === i); s.classList.toggle('off', j < min()); });
+      val.textContent = labels[i];
+      strip.setAttribute('aria-valuetext', labels[i]);
+    };
+    const setI = (i) => { i = clamp(Math.round(i), min(), last); if (i !== get()) { set(i); changed({ live: true }); } };
+    let drag = null;
+    strip.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, i: get(), moved: false }; strip.classList.add('drag'); strip.setPointerCapture(e.pointerId); });
+    strip.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x; if (Math.abs(dx) > 5) drag.moved = true;
+      if (!drag.moved) return;
+      const target = clamp(drag.i - dx / STEP, min(), last);
+      setI(target); place(target - get());
+    });
+    const end = (e) => {
+      if (!drag) return;
+      if (!drag.moved && e && e.type === 'pointerup') {   // atingere: alege valoarea de sub deget
+        const b = strip.getBoundingClientRect(); setI(get() + (e.clientX - (b.left + b.width / 2)) / STEP);
+      }
+      drag = null; strip.classList.remove('drag'); place(0); state.interact = false; requestRender();
+    };
+    strip.addEventListener('pointerup', end); strip.addEventListener('pointercancel', end);
+    strip.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { setI(get() + 1); e.preventDefault(); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { setI(get() - 1); e.preventDefault(); } });
+    // − / +: o atingere = o treaptă; ținut apăsat, se repetă
+    const stepBtn = (d, txt, aria) => {
+      let t1 = 0, t2 = 0;
+      const stop = () => { clearTimeout(t1); clearInterval(t2); if (t1 || t2) { t1 = t2 = 0; state.interact = false; requestRender(); } };
+      const b = H('button', { class: 'dial-step', 'aria-label': aria, 'data-notr': true }, txt);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); setI(get() + d); place(0); t1 = setTimeout(() => { t2 = setInterval(() => { setI(get() + d); place(0); }, 110); }, 420); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, stop));
+      b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { setI(get() + d); place(0); e.preventDefault(); } });
+      return b;
+    };
+    live.push(() => { if (!drag) place(0); });
+    requestAnimationFrame(() => place(0));
+    return H('div', { class: 'field dial-field' }, H('span', { class: 'field-head' }, H('span', null, label), val),
+      H('div', { class: 'dial-row' }, stepBtn(-1, '−', T('Mai puțin')), strip, stepBtn(1, '+', T('Mai mult'))),
+      hint ? H('span', { class: 'hint' }, hint) : null);
+  }
+  window.addEventListener('resize', () => refreshLive());
   function readout(fn) { const e = H('div', { class: 'readout', 'data-notr': true }); const up = () => { e.innerHTML = fn(); }; up(); live.push(up); return e; }
   function refreshLive() { live.forEach((f) => f()); }
   function setSub() {
@@ -366,15 +419,15 @@
 
   function tabExpo(body, d) {
     const g = H('div', { class: 'grid3x' });
-    g.appendChild(slider('Timp de expunere', () => d.ti, (v) => { d.ti = v; }, 0, E.SH.length - 1, 1, () => shName(d.ti), 'Mai scurt = îngheață mișcarea, imagine mai întunecată. Mai lung = mișcarea lasă dâre.'));
-    g.appendChild(slider('Diafragma', () => d.ai, (v) => { d.ai = Math.max(v, E.maxApIdx(d.focal)); }, 0, E.AP.length - 1, 1, () => apName(d.ai), 'f mic = deschisă: mai multă lumină, profunzime de câmp mică. f mare = închisă: totul clar, mai puțină lumină.'));
-    g.appendChild(slider('Sensibilitatea ISO', () => d.ii, (v) => { d.ii = v; }, 0, E.ISO.length - 1, 1, () => 'ISO ' + E.ISO[d.ii], 'ISO mare = imagine mai luminoasă, dar cu mai mult zgomot (mai ales pe senzorii mici).'));
+    g.appendChild(dial('Timp de expunere', E.SH.map((_, j) => shName(j).replace(' s', '')), () => d.ti, (v) => { d.ti = v; }, 'Mai scurt = îngheață mișcarea, imagine mai întunecată. Mai lung = mișcarea lasă dâre.'));
+    g.appendChild(dial('Diafragma', E.AP.map((_, i) => apName(i)), () => d.ai, (v) => { d.ai = Math.max(v, E.maxApIdx(d.focal)); }, 'f mic = deschisă: mai multă lumină, profunzime de câmp mică. f mare = închisă: totul clar, mai puțină lumină.', { min: () => E.maxApIdx(d.focal) }));
+    g.appendChild(dial('Sensibilitatea ISO', E.ISO.map(String), () => d.ii, (v) => { d.ii = v; }, 'ISO mare = imagine mai luminoasă, dar cu mai mult zgomot (mai ales pe senzorii mici).'));
     body.appendChild(g);
     body.appendChild(readout(() => {
       const r = state.res; const C = E.cam(d); const meter = r ? r.stats.meter : 0;
       const nz = C.noise * 100;
       const nl = nz < 1.5 ? lg('invizibil', 'invisible') : nz < 4 ? lg('fin', 'fine') : nz < 8 ? lg('vizibil', 'visible') : lg('puternic', 'strong');
-      return `<b>EV ${f1(C.evCam)}</b> ${lg('(combinația ta)', '(your settings)')} · ${lg('exponometrul', 'the light meter')}: <b>${evs(meter)} EV</b> · ${lg('zgomot', 'noise')}: ${nl}<br><span class="muted">${lg('O treaptă = 1/3 de stop. Un stop = de două ori mai multă sau mai puțină lumină.', 'One click = 1/3 of a stop. One stop = twice as much or half as much light.')}</span>`;
+      return `<b>EV ${f1(C.evCam)}</b> ${lg('(combinația ta)', '(your settings)')} · ${lg('exponometrul', 'the light meter')}: <b>${evs(meter)} EV</b> · ${lg('zgomot', 'noise')}: ${nl}<br><span class="muted">${lg('Trage de riglă, atinge o valoare sau folosește − / + (ține apăsat ca să meargă repede). O treaptă = 1/3 de stop; valorile îngroșate sunt stopuri întregi.', 'Drag the ruler, tap a value or use − / + (hold to go faster). One step = 1/3 of a stop; the bold values are full stops.')}</span>`;
     }));
     body.appendChild(H('div', { class: 'row', style: 'margin-top:8px' },
       H('button', { class: 'chip', onclick: () => { d.ti = clamp(d.ti - 3, 0, E.SH.length - 1); changed({}); } }, '+1 stop (timp)'),

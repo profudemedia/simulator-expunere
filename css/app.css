@@ -188,6 +188,22 @@ h3.sec { margin: 0 0 8px; font-size: 12.5px; text-transform: uppercase; letter-s
 @media (max-width: 860px) { #planInfo { font-size: 11px; } .tag.tr { min-width: 150px; } }
 
 
+/* ---------- rotițele de expunere ---------- */
+.dial-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.dial { position: relative; flex: 1; min-width: 0; height: 48px; overflow: hidden; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); touch-action: none; cursor: grab; outline: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.dial:focus-visible { border-color: var(--accent); }
+.dial.drag { cursor: grabbing; }
+.dial-track { position: absolute; top: 0; left: 0; height: 100%; display: flex; align-items: center; transition: transform .16s ease-out; will-change: transform; }
+.dial.drag .dial-track { transition: none; }
+.dial-v { flex: none; width: 46px; text-align: center; font-size: 11px; color: #6f788b; font-variant-numeric: tabular-nums; white-space: nowrap; user-select: none; }
+.dial-v.maj { font-size: 12.5px; color: #c7cdd9; font-weight: 700; }
+.dial-v.on { color: var(--accent); font-weight: 800; font-size: 14px; }
+.dial-v.off { opacity: .2; }
+.dial-mark { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-bottom: 7px solid var(--accent); border-top: 0; }
+.dial-step { flex: none; width: 46px; height: 48px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-3); font-size: 24px; font-weight: 700; line-height: 1; touch-action: manipulation; }
+.dial-step:active { background: var(--accent); color: var(--accent-ink); }
+
 /* ---------- telefon: modul compact (clasa .compact pe #app, pusă din js/app.js) ---------- */
 .only-c { display: none !important; }
 #app.compact .only-c { display: inline-flex !important; }

@@ -50,6 +50,7 @@
     'De sus ↗': 'Top-down ↗',
     'Cameră ↗': 'Camera ↗',
     'Mai mult': 'More',
+    'Mai puțin': 'Less',
     'Meniu': 'Menu',
     'Ascunde măsurătorile din imagine': 'Hide the measurements on the image',
     // tab-uri
