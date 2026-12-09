@@ -187,6 +187,77 @@ h3.sec { margin: 0 0 8px; font-size: 12.5px; text-transform: uppercase; letter-s
 .chal-detail .row .chip { min-height: 30px; font-size: 12.5px; }
 @media (max-width: 860px) { #planInfo { font-size: 11px; } .tag.tr { min-width: 150px; } }
 
+
+/* ---------- telefon: modul compact (clasa .compact pe #app, pusă din js/app.js) ---------- */
+.only-c { display: none !important; }
+#app.compact .only-c { display: inline-flex !important; }
+#app.compact { display: flex !important; flex-direction: column; }
+#app.compact #topbar { padding: 6px 8px; gap: 6px; }
+#app.compact .logo { width: 24px; height: 24px; }
+#app.compact .brand { gap: 7px; flex: 1; }
+#app.compact .brand-title { font-size: 13.5px; white-space: nowrap; }
+#app.compact .brand-sub { font-size: 11.5px; max-width: 100%; }
+#app.compact .sess-chip { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48vw; }
+#app.compact .top-actions { gap: 5px; flex: none; }
+#app.compact .tbtn { min-height: 38px; padding: 0 10px; font-size: 13px; }
+#app.compact .tbtn.send { padding: 0 12px; font-size: 13.5px; }
+#app.compact #btnMeasure, #app.compact .hide-s { display: none !important; }
+#app.compact .class-banner { font-size: 12px; padding: 5px 10px; }
+#app.compact #views { display: block; padding: 6px; flex: none; }
+#app.compact .panel { border-radius: 10px; }
+#app.compact .panel-head { min-height: 36px; padding: 3px 4px 3px 10px; }
+#app.compact .panel-title { font-size: 11px; letter-spacing: .5px; }
+#app.compact .chip { min-height: 30px; padding: 0 9px; font-size: 12px; }
+#app.compact #btnMaxCam, #app.compact #btnMaxPlan { display: none; }
+#app.compact:not(.land) #camPanel .panel-title { display: none; }
+#app.compact #camPanel .panel-head { padding-left: 4px; }
+#btnMore { font-size: 20px; line-height: 1; padding-bottom: 6px; }
+#app.compact #camStage, #app.compact #planPanel .stage { flex: none; height: var(--view-h, 60vw); }
+#app.compact #planPanel { display: none; }
+#app.compact.show-plan #planPanel { display: flex; }
+#app.compact.show-plan #camPanel { display: none; }
+#app.compact #dock { flex: 1 1 auto; min-height: 0; }
+#app.compact #tabs { padding: 4px 6px 0; gap: 2px; }
+#app.compact #tabs button { min-height: 38px; padding: 0 11px; font-size: 13px; }
+#app.compact #tabBody { height: auto; flex: 1 1 auto; min-height: 0; padding: 8px 10px 14px; }
+#app.compact.dock-min #tabBody { display: none; }
+#app.compact .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+#app.compact .card { min-height: 54px; padding: 7px 9px; }
+#app.compact .seg { max-width: 100%; }
+#app.compact .seg button { min-height: 34px; padding: 0 10px; }
+#app.compact input[type=range] { height: 36px; }
+#app.compact .readout { font-size: 12.5px; }
+#app.compact #planInfo { font-size: 10.5px; padding: 4px 8px; line-height: 1.4; }
+/* imaginea mică: măsurătorile se strâng */
+#app.compact .tag { font-size: 10.5px; padding: 3px 6px; border-radius: 6px; }
+#app.compact .tag small { font-size: 9.5px; }
+#app.compact .tag .expo { font-size: 11.5px; }
+#app.compact .tag.tl { top: 4px; left: 4px; } #app.compact .tag.tr { top: 4px; right: 4px; min-width: 112px; }
+#app.compact .tag.bl { bottom: 4px; left: 4px; } #app.compact .tag.br { bottom: 4px; right: 4px; }
+#app.compact .tag.bl small:nth-of-type(n+3) { display: none; }
+#app.compact .tag.tl small { display: none; }
+#app.compact .evbar { height: 20px; margin: 2px 2px 0; }
+#app.compact .evbar span { font-size: 8.5px; }
+#app.compact .evbar b { bottom: 10px; } #app.compact .evbar i { bottom: 17px; }
+#app.compact .tag canvas.histo { width: 72px; height: 26px; }
+/* foile ocupă tot ecranul */
+#app.compact .sheet { padding: 0; }
+#app.compact .sheet-card { width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; }
+#app.compact .sheet-body { padding: 12px 14px 18px; }
+#app.compact .class-host { grid-template-columns: 1fr; }
+#app.compact .qr { width: 170px; height: 170px; }
+.menu-list { display: flex; flex-direction: column; gap: 8px; }
+.menu-list .btn { min-height: 46px; text-align: left; font-size: 15px; }
+/* telefon ținut orizontal: imaginea în stânga, panourile în dreapta */
+#app.compact.land { display: grid !important; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+#app.compact.land #topbar, #app.compact.land .class-banner { grid-column: 1 / -1; }
+#app.compact.land #views { grid-column: 1; grid-row: 3; display: flex; flex-direction: column; min-height: 0; }
+#app.compact.land #views .panel { flex: 1; min-height: 0; }
+#app.compact.land #camStage, #app.compact.land #planPanel .stage { flex: 1; height: auto; min-height: 0; }
+#app.compact.land #dock { grid-column: 2; grid-row: 3; border-top: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+#app.compact.land .brand-sub { display: none; }
+#app.compact.land .sess-chip { display: none; }
+
 /* ---------- versiunea web: sesiuni și clasă ---------- */
 .sess-chip { display: block; background: none; border: 0; padding: 0; margin-top: 1px; font-size: 12px; font-weight: 700; color: var(--accent); text-align: left; }
 .sess-chip.off { color: var(--muted); font-weight: 600; }
@@ -225,3 +296,5 @@ h3.sec { margin: 0 0 8px; font-size: 12.5px; text-transform: uppercase; letter-s
 .start-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .start-top .start-brand { margin-bottom: 0; }
 .start-lang { flex: none; }
+
+#app.compact.land { grid-template-rows: auto auto minmax(0, 1fr); }

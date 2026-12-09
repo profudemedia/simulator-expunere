@@ -59,12 +59,14 @@
   /* ---------- randarea ---------- */
   const R = E.createRenderer();
   let rq = 0, fullT = 0;
+  // pe telefon, imaginea e mică: o randăm la 720 px (mai repede), iar cât tragi de un cursor, la jumătate
+  const fullW = () => (state.compact ? 720 : 960);
   function requestRender() {
     if (rq) return;
     rq = requestAnimationFrame(() => {
       rq = 0;
-      renderNow(state.interact ? 480 : 960);
-      if (state.interact) { clearTimeout(fullT); fullT = setTimeout(() => { state.interact = false; renderNow(960); }, 260); }
+      renderNow(state.interact ? fullW() / 2 : fullW());
+      if (state.interact) { clearTimeout(fullT); fullT = setTimeout(() => { state.interact = false; renderNow(fullW()); }, 260); }
     });
   }
   function renderNow(W) {
@@ -90,7 +92,8 @@
     if (camCv.width !== Math.round(w * dpr) || camCv.height !== Math.round(h * dpr)) { camCv.width = Math.round(w * dpr); camCv.height = Math.round(h * dpr); }
     const g = camCv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-    const ar = r.W / r.H; let fw = w - 16, fh = fw / ar; if (fh > h - 16) { fh = h - 16; fw = fh * ar; }
+    const m = state.compact ? 0 : 16;
+    const ar = r.W / r.H; let fw = w - m, fh = fw / ar; if (fh > h - m) { fh = h - m; fw = fh * ar; }
     const fx = (w - fw) / 2, fy = (h - fh) / 2;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.drawImage(r.canvas, fx, fy, fw, fh);
@@ -160,8 +163,10 @@
       ctx.fillStyle = '#15181e'; ctx.fillRect(0, 0, W, Hh);
       // reperele de distanță
       ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+      let lastY = Infinity;
       [0.5, 1, 2, 3, 5, 10, 20, 30, 50, 100, 200].forEach((S) => {
         if (S > M.sMax || M.y(S) < M.top + 4) return; const yy = M.y(S);
+        if (lastY - yy < 13) return; lastY = yy;
         ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
         ctx.fillStyle = '#6f788b'; ctx.fillText(dec(String(S)) + ' m', 6, yy - 7);
       });
@@ -392,7 +397,7 @@
 
   /* ---------- evaluarea ---------- */
   function metrics() {
-    if (!state.res || state.res.W !== 960) renderNow(960);
+    if (!state.res || state.interact) { state.interact = false; renderNow(fullW()); }
     const r = state.res, C = r.cam, d = state.doc;
     return { expErr: r.stats.expErr, meter: r.stats.meter, iso: C.iso, isoName: E.ISO[d.ii], per: r.per, shake: r.stats.shake, support: d.support, feq: C.f * C.crop / (d.is ? 8 : 1), cocLimit: (C.c / C.S.w) * 1000, clip: r.stats.clip, subject: r.stats.subject, cam: C };
   }
@@ -530,7 +535,7 @@
   $('#btnSend').addEventListener('click', send);
   $('#btnMeasure').classList.toggle('on', state.measure);
   $('#btnMeasure').addEventListener('click', () => { state.measure = !state.measure; store.set('ex-measure', state.measure); $('#btnMeasure').classList.toggle('on', state.measure); drawHud(); });
-  $('#btnWarn').addEventListener('click', () => { state.warn = !state.warn; $('#btnWarn').classList.toggle('on', state.warn); renderNow(960); });
+  $('#btnWarn').addEventListener('click', () => { state.warn = !state.warn; $('#btnWarn').classList.toggle('on', state.warn); renderNow(fullW()); });
   $('#btnGrid').addEventListener('click', () => { state.grid = !state.grid; $('#btnGrid').classList.toggle('on', state.grid); drawHud(); });
   $('#btnMaxCam').addEventListener('click', () => { $('#app').classList.toggle('max-cam'); $('#app').classList.remove('max-plan'); setTimeout(resizeAll, 30); });
   $('#btnMaxPlan').addEventListener('click', () => { $('#app').classList.toggle('max-plan'); $('#app').classList.remove('max-cam'); setTimeout(resizeAll, 30); });
@@ -540,8 +545,40 @@
   $('#btnAbout').addEventListener('click', about);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
+  // telefon: aspect compact (vertical: imaginea sus, panourile jos; orizontal: imaginea stânga, panourile dreapta)
+  function layout() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const land = h < 540 && w > h && w < 1100;
+    const compact = w < 720 || land;
+    const was = state.compact;
+    state.compact = compact;
+    const app = $('#app');
+    app.classList.toggle('compact', compact); app.classList.toggle('land', compact && land);
+    if (!compact) app.classList.remove('show-plan');
+    // înălțimea imaginii pe verticală: după formatul senzorului, dar lăsând loc panourilor
+    const C = E.cam(state.doc);
+    app.style.setProperty('--view-h', Math.round(Math.min((w - 14) / C.aspect, h * 0.42)) + 'px');
+    if (was !== undefined && was !== compact) requestRender();
+  }
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', () => setTimeout(layout, 200));
+  changeHooks.push(() => { if (state.compact) layout(); });
+  $('#btnFlipPlan').addEventListener('click', () => { $('#app').classList.add('show-plan'); setTimeout(resizeAll, 30); });
+  $('#btnFlipCam').addEventListener('click', () => { $('#app').classList.remove('show-plan'); setTimeout(resizeAll, 30); });
+  $('#btnMore').addEventListener('click', () => {
+    const langBtn = document.querySelector('#topbar [title="Limba / Language"]');
+    const classBtn = null;
+    void classBtn;
+    sheet(T('Meniu'), H('div', { class: 'menu-list' },
+      H('button', { class: 'btn' + (state.measure ? ' primary' : ''), onclick: () => { $('#btnMeasure').click(); closeSheet(); } }, state.measure ? T('Ascunde măsurătorile din imagine') : T('Arată măsurătorile în imagine')),
+      H('button', { class: 'btn', onclick: () => { closeSheet(); setups(); } }, T('Setări salvate')),
+      H('button', { class: 'btn', onclick: () => { closeSheet(); glossary(); } }, T('Glosar')),
+      H('button', { class: 'btn', onclick: () => { closeSheet(); about(); } }, T('Despre')),
+      langBtn ? H('button', { class: 'btn', 'data-notr': true, onclick: () => { closeSheet(); langBtn.click(); } }, EN ? 'Română' : 'English') : null));
+  });
+  layout();
   renderTab();
-  renderNow(960);
+  renderNow(fullW());
   window.LCAPP = {
     getDoc: () => clone(state.doc),
     loadDoc(d) { state.doc = normalize(clone(d)); changed({ ui: 'full', remote: true }); },

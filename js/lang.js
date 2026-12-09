@@ -47,6 +47,11 @@
     'Ascunde panoul': 'Hide panel',
     'Închide': 'Close',
     'Continuă': 'Continue',
+    'De sus ↗': 'Top-down ↗',
+    'Cameră ↗': 'Camera ↗',
+    'Mai mult': 'More',
+    'Meniu': 'Menu',
+    'Ascunde măsurătorile din imagine': 'Hide the measurements on the image',
     // tab-uri
     'Provocare': 'Challenge',
     'Scenă': 'Scene',
