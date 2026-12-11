@@ -14,6 +14,10 @@ Fiecare scenă e desenată pe **straturi aflate la distanțe reale** (cer, funda
 - **tremurul** (din mână): regula 1/focala echivalentă; stabilizarea câștigă 3 stopuri; trepiedul îl elimină;
 - **expunerea**: EV-ul aparatului (diafragmă, timp, ISO) față de EV-ul scenei; ieșirea are un umăr scurt, apoi zonele se ard;
 - **zgomotul**: crește cu ISO și scade cu suprafața senzorului (zgomot de foton + zgomot de citire).
+Mișcarea poate fi orizontală (pietoni, mașini), verticală (cascada, jucătorul care sare) sau unghiulară (stelele, din cauza rotației Pământului). **Filtrul ND** (3, 6 sau 10 stopuri) taie lumina pentru timpi lungi ziua. Scena macro are un obiectiv care focalizează de la ~30 cm. Provocarea cu cascada verifică și **difracția** (peste f/16).
+
+Scenele (13): portret în parc, stradă, interior, concert, noapte cu mașini, fotbalist, pârtie cu zăpadă, siluetă la apus, macro (albina), sala de sport, serbarea școlii, cascadă în pădure, cerul înstelat. Fiecare are o provocare (15 în total).
+
 Sursele mici de lumină (becuri, faruri, proiectoare) devin **pete rotunde (bokeh)** când sunt neclare și **dâre** când se mișcă. Exponometrul măsoară imaginea (centru ponderat, gri mediu 18 %), deci se lasă păcălit noaptea și la concert, ca unul adevărat.
 
 ## Limba: Română / English
@@ -30,7 +34,7 @@ Ca la celelalte simulatoare: limba se alege pe ecranul de start sau din bara de 
 ## Unde se schimbă ce
 | Vrei să schimbi… | Fișier |
 |---|---|
-| scenele, situațiile de lumină (EV-ul fiecăreia), obiectele și distanțele lor | `js/scenes.js` |
+| scenele, situațiile de lumină (EV-ul fiecăreia), obiectele și distanțele lor | `js/scenes.js` (primele 6), `js/scenes-extra.js` (celelalte 7) |
 | optica: senzorii, treptele, formulele, randarea | `js/engine.js` |
 | provocările, pragurile de evaluare, textele corecturilor | `js/challenges.js` |
 | interfața, imaginea de sus, glosarul | `js/app.js` |
@@ -60,6 +64,6 @@ Fără configurare (sau cu `?local=1` în adresă), aplicația merge, dar sesiun
 
 ## Simplificări (de știut la oră)
 - Fiecare strat are o singură distanță (solul e împărțit în benzi); neclaritatea e aproximată gaussian, cu pete rotunde doar pentru sursele mici de lumină.
-- Mișcarea e orizontală; balansul de alb e fix pe fiecare situație de lumină.
+- Mișcarea e orizontală sau verticală (pe diagonală se aproximează); dârele stelelor sunt drepte, nu arcuri; balansul de alb e fix pe fiecare situație de lumină.
 - Obiectivele se deschid până la f/1,4 sub 135 mm, f/2,8 până la 400 mm, f/4 peste.
 - Formatul imaginii urmează senzorul (3:2, 4:3 sau 16:9); câmpul de vizualizare se calculează pe lățimea senzorului.

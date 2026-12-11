@@ -5,7 +5,7 @@ R = os.path.dirname(os.path.abspath(__file__))
 rd = lambda p: open(os.path.join(R, p), encoding='utf-8').read()
 html = rd('index.html')
 css = rd('css/app.css').split('/* ---------- versiunea web')[0]
-parts = [rd('js/lang.js'), rd('js/scenes.js'), rd('js/engine.js'), rd('js/challenges.js'), rd('js/app.js')]
+parts = [rd('js/lang.js'), rd('js/scenes.js'), rd('js/scenes-extra.js'), rd('js/engine.js'), rd('js/challenges.js'), rd('js/app.js')]
 scripts = ''.join(f'<script>\n{x}\n</script>\n' for x in parts)
 html = re.sub(r'<link rel="stylesheet"[^>]*>', lambda m: '<style>' + css + '</style>', html, count=1)
 html = re.sub(r'<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n?|<meta name="(mobile-web-app-capable|apple-mobile-web-app-capable)"[^>]*>\n?', '', html)

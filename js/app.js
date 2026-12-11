@@ -30,7 +30,7 @@
   function normalize(d) {
     d = d || {};
     const scene = LC.SCENES[d.scene] ? d.scene : LC.SCENE_ORDER[0];
-    const o = Object.assign({ v: 1, scene, light: 0, mode: 'challenge', challenge: CH.LIST[0].id }, sceneDefaults(scene), d);
+    const o = Object.assign({ v: 1, scene, light: 0, nd: 0, mode: 'challenge', challenge: CH.LIST[0].id }, sceneDefaults(scene), d);
     o.scene = scene;
     if (!LC.SCENES[scene].conds.some((c) => c.id === o.cond)) o.cond = LC.SCENES[scene].conds[0].id;
     if (!E.SENSORS[o.sensor]) o.sensor = 'ff';
@@ -38,8 +38,9 @@
     o.ai = clamp(Math.round(o.ai), E.maxApIdx(o.focal), E.AP.length - 1);
     o.ti = clamp(Math.round(o.ti), 0, E.SH.length - 1);
     o.ii = clamp(Math.round(o.ii), 0, E.ISO.length - 1);
-    o.focus = clamp(+o.focus || 3, E.minFocus(o.focal), INF);
+    o.focus = clamp(+o.focus || 3, E.minFocus(o.focal, LC.SCENES[o.scene].macro), INF);
     o.light = clamp(+o.light || 0, -2, 2);
+    o.nd = E.ND.includes(+o.nd) ? +o.nd : 0;
     if (o.mode !== 'free') o.mode = 'challenge';
     if (!CH.LIST.some((c) => c.id === o.challenge)) o.challenge = CH.LIST[0].id;
     if (o.mode === 'challenge') { const ch = CH.LIST.find((c) => c.id === o.challenge); o.scene = ch.scene; o.cond = ch.cond; o.light = 0; }
@@ -106,16 +107,16 @@
     const ticks = [-3, -2, -1, 0, 1, 2, 3].map((v) => `<span style="left:${((v + 3) / 6) * 100}%">${v > 0 ? '+' + v : v < 0 ? '−' + -v : '0'}</span>`).join('');
     const minor = Array.from({ length: 19 }, (_, i) => `<b style="left:${(i / 18) * 100}%" class="${i % 3 ? '' : 'maj'}"></b>`).join('');
     const over = Math.abs(s.meter) > 3 ? (s.meter > 0 ? ' ▶' : '◀ ') : '';
-    const moving = sc().layers.filter((L) => L.vx && L.plan !== false);
+    const moving = sc().layers.filter((L) => (L.vx || L.vy || L.angVx) && L.plan !== false);
     const fastest = moving.reduce((a, L) => (!a || r.per[L.id].motion > r.per[a.id].motion ? L : a), null);
     const subj = sc().layers.find((L) => L.subject);
     const sp = subj && r.per[subj.id];
     const crop = Math.abs(C.crop - 1) > 0.02 ? lg(` · echiv. ${f0(C.f * C.crop)} mm`, ` · equiv. ${f0(C.f * C.crop)} mm`) : '';
     hud.innerHTML = `<div class="frame" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px">${state.grid ? '<div class="grid3"></div>' : ''}
       ${state.measure ? `
-      <div class="tag tl" data-notr><span class="expo">${shName(d.ti)} · ${apName(d.ai)} · ISO ${E.ISO[d.ii]}</span><small>EV ${f1(C.evCam)} · ${lg('scena', 'scene')} EV ${f1(E.evScene(d))}${d.support === 'trepied' ? lg(' · trepied', ' · tripod') : ''}${d.is ? lg(' · stabilizare', ' · stabilised') : ''}</small></div>
+      <div class="tag tl" data-notr><span class="expo">${shName(d.ti)} · ${apName(d.ai)} · ISO ${E.ISO[d.ii]}${d.nd ? ' · ND' + d.nd : ''}</span><small>EV ${f1(C.evCam)} · ${lg('scena', 'scene')} EV ${f1(E.evScene(d))}${d.support === 'trepied' ? lg(' · trepied', ' · tripod') : ''}${d.is ? lg(' · stabilizare', ' · stabilised') : ''}</small></div>
       <div class="tag tr" data-notr><small>${lg('Exponometru', 'Light meter')}</small><div class="evbar">${minor}${ticks}<i class="${Math.abs(s.meter) <= 0.17 ? 'ok' : ''}" style="left:${((meter + 3) / 6) * 100}%"></i></div><small class="evtxt">${over}${evs(s.meter)} EV${over}</small></div>
-      <div class="tag bl" data-notr>${f0(C.f)} mm · ${T(C.S.short)}${crop}<small>${lg('Câmp de vizualizare', 'Field of view')} ${f1(C.hfov / Math.PI * 180)}° × ${f1(C.vfov / Math.PI * 180)}°</small><small>${lg('Focalizare', 'Focus')} ${dist(C.focus)} · ${lg('clar', 'sharp')} ${dist(C.near)} – ${dist(C.far === Infinity ? INF : C.far)}</small>${sp ? `<small>${esc(T(subj.name))}: ${sp.inDof ? lg('clar', 'sharp') : lg('neclar', 'out of focus')}${subj.vx ? lg(', mișcare ', ', motion ') + f1(sp.motion) + ' px' : ''}</small>` : ''}${fastest && fastest !== subj ? `<small>${esc(T(fastest.name))}: ${lg('mișcare', 'motion')} ${f1(r.per[fastest.id].motion)} px</small>` : ''}${s.shake > 0.05 ? `<small class="${s.shake > 1.5 ? 'warn' : ''}">${lg('Tremur', 'Shake')} ${f1(s.shake)} px</small>` : ''}</div>
+      <div class="tag bl" data-notr>${f0(C.f)} mm · ${T(C.S.short)}${crop}<small>${lg('Câmp de vizualizare', 'Field of view')} ${f1(C.hfov / Math.PI * 180)}° × ${f1(C.vfov / Math.PI * 180)}°</small><small>${lg('Focalizare', 'Focus')} ${dist(C.focus)} · ${lg('clar', 'sharp')} ${dist(C.near)} – ${dist(C.far === Infinity ? INF : C.far)}</small>${sp ? `<small>${esc(T(subj.name))}: ${sp.inDof ? lg('clar', 'sharp') : lg('neclar', 'out of focus')}${subj.vx || subj.vy ? lg(', mișcare ', ', motion ') + f1(sp.motion) + ' px' : ''}</small>` : ''}${fastest && fastest !== subj ? `<small>${esc(T(fastest.name))}: ${lg('mișcare', 'motion')} ${f1(r.per[fastest.id].motion)} px</small>` : ''}${s.shake > 0.05 ? `<small class="${s.shake > 1.5 ? 'warn' : ''}">${lg('Tremur', 'Shake')} ${f1(s.shake)} px</small>` : ''}</div>
       <div class="tag br" data-notr><canvas class="histo" width="128" height="44"></canvas><small>${lg('Zone arse', 'Clipped')} ${f1(s.clip * 100)} % · ${lg('înecate', 'crushed')} ${f1(s.crush * 100)} %</small></div>` : ''}</div>`;
     const hc = hud.querySelector('.histo');
     if (hc) {
@@ -135,7 +136,7 @@
     const L = R.hit((x - f.x) / f.w, (y - f.y) / f.h);
     if (!L) return;
     if (L.sky) { state.doc.focus = INF; toast(lg('Focalizare la infinit', 'Focus at infinity')); }
-    else { state.doc.focus = clamp(L.dist, E.minFocus(state.doc.focal), INF); toast(lg(`Focalizare pe: ${T(L.name)} (${dist(state.doc.focus)})`, `Focus on: ${T(L.name)} (${dist(state.doc.focus)})`)); }
+    else { state.doc.focus = clamp(L.dist, E.minFocus(state.doc.focal, sc().macro), INF); toast(lg(`Focalizare pe: ${T(L.name)} (${dist(state.doc.focus)})`, `Focus on: ${T(L.name)} (${dist(state.doc.focus)})`)); }
     changed({});
   });
 
@@ -164,7 +165,7 @@
       // reperele de distanță
       ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle';
       let lastY = Infinity;
-      [0.5, 1, 2, 3, 5, 10, 20, 30, 50, 100, 200].forEach((S) => {
+      (sc().macro ? [0.1, 0.2, 0.3, 0.5, 1, 2] : [0.5, 1, 2, 3, 5, 10, 20, 30, 50, 100, 200]).forEach((S) => {
         if (S > M.sMax || M.y(S) < M.top + 4) return; const yy = M.y(S);
         if (lastY - yy < 13) return; lastY = yy;
         ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
@@ -228,7 +229,7 @@
         + `<b>${lg('Hiperfocala', 'Hyperfocal')}</b> ${dist(C.hyper)} <span class="muted">· ${lg('cerc de confuzie', 'circle of confusion')} ${dec(String(C.c))} mm</span>`;
     }
     let drag = false;
-    function setFrom(e) { if (!geo) return; const b = cv.getBoundingClientRect(); const S = geo.inv(e.clientY - b.top); state.doc.focus = clamp(S >= INF ? INF : S, E.minFocus(state.doc.focal), INF); changed({ live: true }); }
+    function setFrom(e) { if (!geo) return; const b = cv.getBoundingClientRect(); const S = geo.inv(e.clientY - b.top); state.doc.focus = clamp(S >= INF ? INF : S, E.minFocus(state.doc.focal, sc().macro), INF); changed({ live: true }); }
     cv.addEventListener('pointerdown', (e) => { drag = true; cv.setPointerCapture(e.pointerId); setFrom(e); });
     cv.addEventListener('pointermove', (e) => { if (drag) setFrom(e); });
     cv.addEventListener('pointerup', () => { drag = false; });
@@ -372,7 +373,7 @@
       const s = LC.SCENES[id];
       cards.appendChild(H('button', { class: 'card' + (id === d.scene ? ' on' : ''), onclick: () => {
         if (id === d.scene) return;
-        const keep = { sensor: d.sensor, support: d.support, is: d.is };
+        const keep = { sensor: d.sensor, is: d.is }; // trepiedul/mâna vin din scenă (cerul înstelat pornește pe trepied)
         state.doc = normalize(Object.assign({ scene: id, cond: s.conds[0].id, mode: 'free', challenge: d.challenge }, sceneDefaults(id), keep));
         if (locked) toast(lg('Ai trecut în modul liber', 'Switched to free mode'));
         changed({ ui: 'full' });
@@ -396,7 +397,7 @@
     d.focal = clamp(Math.round(f), E.FOCAL_MIN, E.FOCAL_MAX);
     const mi = E.maxApIdx(d.focal);
     if (d.ai < mi) { d.ai = mi; toast(lg(`La ${d.focal} mm, obiectivul se deschide cel mult la ${apName(mi)}`, `At ${d.focal} mm, the lens opens to ${apName(mi)} at most`)); }
-    if (d.focus < E.minFocus(d.focal)) d.focus = E.minFocus(d.focal);
+    if (d.focus < E.minFocus(d.focal, sc().macro)) d.focus = E.minFocus(d.focal, sc().macro);
   }
   function tabLens(body, d) {
     body.appendChild(H('div', { class: 'row' },
@@ -404,7 +405,7 @@
     body.appendChild(H('div', { class: 'row', style: 'margin-top:8px' }, H('span', { class: 'cat small muted' }, 'Focale uzuale'), FOCALS.map((f) => H('button', { class: 'chip', 'data-notr': true, onclick: () => { setFocal(d, f); changed({ ui: 'full' }); } }, f + ' mm'))));
     const g = H('div', { class: 'grid2', style: 'margin-top:10px' });
     g.appendChild(slider('Distanța focală', () => fToV(d.focal), (v) => setFocal(d, vToF(v)), 0, 1, 0.001, () => { const C = E.cam(d); return `${d.focal} mm` + (Math.abs(C.crop - 1) > 0.02 ? lg(` (echiv. ${f0(d.focal * C.crop)} mm)`, ` (equiv. ${f0(d.focal * C.crop)} mm)`) : ''); }, 'Focala mică = unghi larg; focala mare = unghi îngust (teleobiectiv). Schimbă câmpul de vizualizare.'));
-    const fmin = () => E.minFocus(d.focal), FMAX = 200;
+    const fmin = () => E.minFocus(d.focal, sc().macro), FMAX = 200;
     const focToV = (s) => (s >= INF * 0.99 ? 1 : Math.min(0.95, (Math.log(s / fmin()) / Math.log(FMAX / fmin())) * 0.95));
     const vToFoc = (v) => (v > 0.975 ? INF : fmin() * Math.pow(FMAX / fmin(), Math.min(v, 0.95) / 0.95));
     g.appendChild(slider('Distanța de focalizare', () => focToV(d.focus), (v) => { d.focus = vToFoc(v); }, 0, 1, 0.001, () => dist(d.focus), 'Sau atinge un obiect în imaginea camerei, sau trage linia portocalie în imaginea de sus.'));
@@ -423,6 +424,9 @@
     g.appendChild(dial('Diafragma', E.AP.map((_, i) => apName(i)), () => d.ai, (v) => { d.ai = Math.max(v, E.maxApIdx(d.focal)); }, 'f mic = deschisă: mai multă lumină, profunzime de câmp mică. f mare = închisă: totul clar, mai puțină lumină.', { min: () => E.maxApIdx(d.focal) }));
     g.appendChild(dial('Sensibilitatea ISO', E.ISO.map(String), () => d.ii, (v) => { d.ii = v; }, 'ISO mare = imagine mai luminoasă, dar cu mai mult zgomot (mai ales pe senzorii mici).'));
     body.appendChild(g);
+    body.appendChild(H('div', { class: 'row', style: 'margin-top:10px' }, H('label', { class: 'field' }, 'Filtru ND (densitate neutră)',
+      seg([['0', 'Fără'], ['3', 'ND 3 stopuri (8×)'], ['6', 'ND 6 stopuri (64×)'], ['10', 'ND 10 stopuri (1000×)']], () => String(d.nd || 0), (v) => { d.nd = +v; })),
+      H('span', { class: 'hint' }, 'Un „ochelar de soare” pentru obiectiv: taie lumina, ca să poți folosi timpi lungi sau diafragme mari în lumină puternică.')));
     body.appendChild(readout(() => {
       const r = state.res; const C = E.cam(d); const meter = r ? r.stats.meter : 0;
       const nz = C.noise * 100;
@@ -452,14 +456,14 @@
   function metrics() {
     if (!state.res || state.interact) { state.interact = false; renderNow(fullW()); }
     const r = state.res, C = r.cam, d = state.doc;
-    return { expErr: r.stats.expErr, meter: r.stats.meter, iso: C.iso, isoName: E.ISO[d.ii], per: r.per, shake: r.stats.shake, support: d.support, feq: C.f * C.crop / (d.is ? 8 : 1), cocLimit: (C.c / C.S.w) * 1000, clip: r.stats.clip, subject: r.stats.subject, cam: C };
+    return { apName: E.AP[d.ai], expErr: r.stats.expErr, meter: r.stats.meter, iso: C.iso, isoName: E.ISO[d.ii], per: r.per, shake: r.stats.shake, support: d.support, feq: C.f * C.crop / (d.is ? 8 : 1), cocLimit: (C.c / C.S.w) * 1000, clip: r.stats.clip, subject: r.stats.subject, cam: C };
   }
-  function settingsLine(d) { const C = E.cam(d); return `${shName(d.ti)} · ${apName(d.ai)} · ISO ${E.ISO[d.ii]} · ${d.focal} mm · ${T(C.S.short)} · ${lg('focalizare', 'focus')} ${dist(C.focus)}${d.support === 'trepied' ? lg(' · trepied', ' · tripod') : ''}${d.is ? lg(' · stabilizare', ' · stabilisation') : ''}`; }
+  function settingsLine(d) { const C = E.cam(d); return `${shName(d.ti)} · ${apName(d.ai)} · ISO ${E.ISO[d.ii]}${d.nd ? lg(` · filtru ND ${d.nd} stopuri`, ` · ND filter ${d.nd} stops`) : ''} · ${d.focal} mm · ${T(C.S.short)} · ${lg('focalizare', 'focus')} ${dist(C.focus)}${d.support === 'trepied' ? lg(' · trepied', ' · tripod') : ''}${d.is ? lg(' · stabilizare', ' · stabilisation') : ''}`; }
   function analysis(m) {
     const d = state.doc, C = m.cam, out = [];
     const a = Math.abs(m.expErr);
     out.push({ s: a <= 0.34 ? 'ok' : a <= 0.7 ? 'part' : 'bad', label: lg('Expunerea', 'Exposure'), msg: lg(`${evs(m.expErr)} EV față de aspectul dorit al scenei; exponometrul arată ${evs(m.meter)} EV. Zone arse: ${f1(m.clip * 100)} %.`, `${evs(m.expErr)} EV from the scene’s intended look; the light meter shows ${evs(m.meter)} EV. Clipped areas: ${f1(m.clip * 100)} %.`) });
-    sc().layers.filter((L) => L.vx && L.plan !== false).forEach((L) => { const v = m.per[L.id].motion; out.push({ s: v <= 1.5 ? 'ok' : v <= 6 ? 'part' : 'bad', label: T(L.name), msg: lg(`Se mișcă ${f1(v)} px în timpul expunerii (${shName(d.ti)}).`, `Moves ${f1(v)} px during the exposure (${shName(d.ti)}).`) }); });
+    sc().layers.filter((L) => (L.vx || L.vy || L.angVx) && L.plan !== false).forEach((L) => { const v = m.per[L.id].motion; out.push({ s: v <= 1.5 ? 'ok' : v <= 6 ? 'part' : 'bad', label: T(L.name), msg: lg(`Se mișcă ${f1(v)} px în timpul expunerii (${shName(d.ti)}).`, `Moves ${f1(v)} px during the exposure (${shName(d.ti)}).`) }); });
     out.push({ s: m.shake <= 1 ? 'ok' : m.shake <= 2 ? 'part' : 'bad', label: lg('Tremurul aparatului', 'Camera shake'), msg: d.support === 'trepied' ? lg('Pe trepied: fără tremur.', 'On a tripod: no shake.') : lg(`${f1(m.shake)} px. Timpul sigur din mână: 1/${Math.round(m.feq)} s.`, `${f1(m.shake)} px. Safe handheld shutter: 1/${Math.round(m.feq)} s.`) });
     const subj = sc().layers.find((L) => L.subject);
     if (subj) { const p = m.per[subj.id]; out.push({ s: p.inDof ? 'ok' : 'bad', label: lg('Profunzimea de câmp', 'Depth of field'), msg: lg(`Zona clară: ${dist(C.near)} – ${dist(C.far === Infinity ? INF : C.far)}. ${T(subj.name)} (${dist(subj.dist)}) e ${p.inDof ? 'clar' : 'neclar'}.`, `Sharp zone: ${dist(C.near)} – ${dist(C.far === Infinity ? INF : C.far)}. ${T(subj.name)} (${dist(subj.dist)}) is ${p.inDof ? 'sharp' : 'out of focus'}.`) }); }
@@ -527,6 +531,12 @@
     ['Neclaritatea de mișcare', 'Un obiect care se mișcă în timpul expunerii lasă o dâră. Lungimea ei = viteza × timpul de expunere, mărită de focală.'],
     ['Tremurul aparatului', 'Mâinile mișcă puțin aparatul. Regula: din mână, timpul să fie cel mult 1/(focala echivalentă) – la 200 mm, cel puțin 1/200 s. Stabilizarea câștigă ~3 stopuri; trepiedul îl elimină.'],
     ['Zgomotul', 'Granulație și pete colorate, mai ales în umbre. Crește cu ISO și e mai puternic pe senzorii mici (telefon).'],
+    ['Filtrul ND (densitate neutră)', 'Un filtru gri pus în fața obiectivului: taie lumina fără să schimbe culorile. ND 3 = 3 stopuri (8× mai puțină lumină), ND 10 = 10 stopuri (~1000×). Permite apă mătăsoasă ziua sau diafragmă mare în soare.'],
+    ['Gama dinamică', 'Diferența dintre cea mai luminoasă și cea mai întunecată zonă pe care senzorul le poate păstra cu detalii (~12–14 stopuri). La apus, cerul și fața persoanei din contre-jour nu încap amândouă: alegi una. Dacă expui pentru cer, persoana devine siluetă.'],
+    ['Compensarea expunerii', 'Corectarea a ceea ce spune exponometrul. Zăpada sau plaja: expui cu +1…+2 EV peste exponometru, altfel albul iese gri. Noaptea sau la concert: expui sub exponometru.'],
+    ['Macro', 'Fotografie de foarte aproape, cu un obiectiv care focalizează la câțiva centimetri. Profunzimea de câmp scade la milimetri, chiar la f/8–f/16, iar orice tremur se vede mult mai tare.'],
+    ['Difracția', 'La diafragme foarte închise (peste f/16 pe full frame, mai devreme pe senzori mici), lumina se „împrăștie” pe marginea lamelelor și toată imaginea se înmoaie. f/32 dă profunzime mare, dar nu și claritate mare.'],
+    ['Regula 500', 'Pentru stele fără dâre: timpul maxim în secunde ≈ 500 ÷ focala echivalentă. La 24 mm pe full frame: ~20 s. Peste el, rotația Pământului transformă stelele în linii.'],
   ];
   const GLOSS_EN = [
     ['Exposure triangle', 'Shutter speed, aperture and ISO together decide how bright the image is. Each has a “side effect”: the shutter – motion, the aperture – depth of field, ISO – noise.'],
@@ -549,6 +559,12 @@
     ['Motion blur', 'An object moving during the exposure leaves a streak. Its length = speed × shutter time, magnified by the focal length.'],
     ['Camera shake', 'Your hands move the camera slightly. Rule: handheld, the shutter should be 1/(equivalent focal length) or shorter – at 200 mm, at least 1/200 s. Stabilisation gains ~3 stops; a tripod removes shake.'],
     ['Noise', 'Grain and coloured specks, mostly in the shadows. It grows with ISO and is stronger on small sensors (phones).'],
+    ['ND filter (neutral density)', 'A grey filter in front of the lens: it cuts light without changing colours. ND 3 = 3 stops (8× less light), ND 10 = 10 stops (~1000×). It allows silky water in daylight or a wide aperture in the sun.'],
+    ['Dynamic range', 'The difference between the brightest and darkest areas the sensor can keep with detail (~12–14 stops). At sunset, the sky and a backlit face don’t both fit: you choose one. Expose for the sky and the person becomes a silhouette.'],
+    ['Exposure compensation', 'Correcting what the light meter says. Snow or a beach: expose +1…+2 EV above the meter, or the white turns grey. At night or at a concert: expose below the meter.'],
+    ['Macro', 'Photography from very close up, with a lens that focuses at a few centimetres. Depth of field shrinks to millimetres, even at f/8–f/16, and any shake shows much more.'],
+    ['Diffraction', 'At very small apertures (beyond f/16 on full frame, earlier on small sensors), light spreads at the edges of the blades and the whole image softens. f/32 gives a lot of depth, but not a lot of sharpness.'],
+    ['The 500 rule', 'For stars without trails: the longest shutter in seconds ≈ 500 ÷ the equivalent focal length. At 24 mm on full frame: ~20 s. Beyond that, the Earth’s rotation turns stars into lines.'],
   ];
   function glossary() { sheet(lg('Glosar', 'Glossary'), `<dl class="gloss" data-notr>${(EN ? GLOSS_EN : GLOSS).map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`); }
   function about() {

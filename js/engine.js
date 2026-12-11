@@ -28,7 +28,9 @@
   const isoV = (k) => 100 * Math.pow(2, k / 3);
   // obiectivele reale nu se deschid oricât la focale mari
   const maxApIdx = (f) => (f <= 135 ? 0 : f <= 400 ? 6 : 9);
-  const minFocus = (f) => Math.max(0.25, f * 0.0045);
+  // distanța minimă de focalizare; obiectivul macro focalizează mult mai aproape
+  const minFocus = (f, macro) => (macro ? Math.max(0.1, f * 0.003) : Math.max(0.25, f * 0.0045));
+  const ND = [0, 3, 6, 10]; // filtre de densitate neutră, în stopuri
   const FOCAL_MIN = 14, FOCAL_MAX = 600;
 
   function cam(d) {
@@ -36,11 +38,14 @@
     const f = d.focal, N = apN(d.ai), t = shT(d.ti), iso = isoV(d.ii);
     const crop = Math.hypot(36, 24) / Math.hypot(S.w, S.h);
     const hfov = 2 * Math.atan(S.w / (2 * f)), vfov = 2 * Math.atan(S.h / (2 * f)), dfov = 2 * Math.atan(Math.hypot(S.w, S.h) / (2 * f));
-    const c = S.coc, fm = f / 1000, s = Math.max(d.focus, minFocus(f));
+    const macro = !!(LC.SCENES && LC.SCENES[d.scene] && LC.SCENES[d.scene].macro);
+    const c = S.coc, fm = f / 1000, s = Math.max(d.focus, minFocus(f, macro));
     const hyper = (f * f / (N * c) + f) / 1000;
     const near = s * (hyper - fm) / (hyper + s - 2 * fm);
     const far = s < hyper ? s * (hyper - fm) / (hyper - s) : Infinity;
-    const evCam = Math.log2(N * N / t) - Math.log2(iso / 100);
+    const nd = ND.includes(d.nd) ? d.nd : 0;
+    // filtrul ND taie lumină: aceeași imagine cere cu atâtea stopuri mai multă expunere
+    const evCam = Math.log2(N * N / t) - Math.log2(iso / 100) + nd;
     // cercul de confuzie pe senzor (mm) pentru un obiect aflat la x metri
     const cocAt = (x) => {
       const Sf = s * 1000;
@@ -55,7 +60,7 @@
     // zgomotul la gri mediu (abaterea relativă), crește cu ISO și scade cu suprafața senzorului
     const noise = 0.00625 * Math.sqrt(iso / 100) * Math.sqrt(864 / (S.w * S.h));
     return {
-      S, f, N, t, iso, crop, hfov, vfov, dfov, c, focus: s, hyper, near, far, evCam, cocAt, shake, noise, support,
+      S, f, N, t, iso, nd, macro, crop, hfov, vfov, dfov, c, focus: s, hyper, near, far, evCam, cocAt, shake, noise, support,
       blurPx: (x, W) => cocAt(x) * pxPerMm(W),         // diametrul petei de neclaritate, în pixeli
       ppm: (x, W) => (f / S.w) * W / x,                // pixeli pe metru la distanța x
       shakePx: (W) => shake * W / 960,
@@ -108,11 +113,12 @@
     for (let m = 0; m <= 3; m++) { const dd = Math.abs((3 - m) * a + m * b - want); if (dd < bd) { bd = dd; best = [].concat(Array(3 - m).fill(r), Array(m).fill(r + 1)); } }
     return best.filter((x) => x > 0);
   }
-  function blurInPlace(buf, tmp, w, h, sig, motion, shake) {
+  function blurInPlace(buf, tmp, w, h, sig, motion, shake, motionY) {
     let a = buf, b = tmp;
     const swap = () => { const t = a; a = b; b = t; };
     radii(sig).forEach((r) => { box(a, b, w, h, r, r, true); swap(); box(a, b, w, h, r, r, false); swap(); });
     if (motion >= 1.5) { const L = Math.min(Math.round(motion), 4 * w); const lo = (L - 1) >> 1; box(a, b, w, h, lo, L - 1 - lo, true); swap(); }
+    if (motionY >= 1.5) { const L = Math.min(Math.round(motionY), 4 * h); const lo = (L - 1) >> 1; box(a, b, w, h, lo, L - 1 - lo, false); swap(); }
     if (shake >= 1.2) {
       const Lx = Math.round(shake * 0.8), Ly = Math.round(shake * 0.6);
       if (Lx >= 2) { const lo = (Lx - 1) >> 1; box(a, b, w, h, lo, Lx - 1 - lo, true); swap(); }
@@ -213,19 +219,22 @@
       for (const L of layers) {
         const B = bases.get(L.id);
         const D = C.blurPx(L.dist, W);
-        const mot = Math.abs(L.vx || 0) * C.t * C.ppm(L.dist, W);
-        per[L.id] = { coc: D * ref, cocMm: C.cocAt(L.dist), inDof: C.cocAt(L.dist) <= C.c * 1.0001, motion: mot * ref, dist: L.dist };
+        // mișcarea în timpul expunerii: orizontală (vx), verticală (vy) sau unghiulară (angVx, rad/s: rotația Pământului pentru stele)
+        const mot = L.angVx ? L.angVx * C.t * k : Math.abs(L.vx || 0) * C.t * C.ppm(L.dist, W);
+        const motY = Math.abs(L.vy || 0) * C.t * C.ppm(L.dist, W);
+        per[L.id] = { coc: D * ref, cocMm: C.cocAt(L.dist), inDof: C.cocAt(L.dist) <= C.c * 1.0001, motion: Math.hypot(mot, motY) * ref, dist: L.dist };
         if (B.buf) {
           const sig = D / 4;
-          const bk = sig.toFixed(2) + '|' + Math.round(mot);
+          const bk = sig.toFixed(2) + '|' + Math.round(mot) + '|' + Math.round(motY);
           let E = blurred.get(L.id);
           if (!E || E.k !== bk) {
             const ex = Math.ceil(3 * (sig + 1) + mot / 2 + 2);
-            const X0 = Math.max(0, B.x0 - ex), Y0 = Math.max(0, B.y0 - Math.ceil(3 * (sig + 1) + 2)), X1 = Math.min(W - 1, B.x0 + B.w - 1 + ex), Y1 = Math.min(H - 1, B.y0 + B.h - 1 + Math.ceil(3 * (sig + 1) + 2));
+            const ey = Math.ceil(3 * (sig + 1) + motY / 2 + 2);
+            const X0 = Math.max(0, B.x0 - ex), Y0 = Math.max(0, B.y0 - ey), X1 = Math.min(W - 1, B.x0 + B.w - 1 + ex), Y1 = Math.min(H - 1, B.y0 + B.h - 1 + ey);
             const w = X1 - X0 + 1, h = Y1 - Y0 + 1;
             const buf = new Float32Array(w * h * 4);
             for (let y = 0; y < B.h; y++) buf.set(B.buf.subarray(y * B.w * 4, (y + 1) * B.w * 4), ((y + B.y0 - Y0) * w + (B.x0 - X0)) * 4);
-            if (sig >= 0.3 || mot >= 1.5) blurInPlace(buf, new Float32Array(w * h * 4), w, h, sig, mot, 0);
+            if (sig >= 0.3 || mot >= 1.5 || motY >= 1.5) blurInPlace(buf, new Float32Array(w * h * 4), w, h, sig, mot, 0, motY);
             E = { k: bk, x0: X0, y0: Y0, w, h, buf };
             blurred.set(L.id, E);
           }
@@ -240,7 +249,7 @@
             }
           }
         }
-        B.lights.forEach((q) => addLight(q, C.blurPx(q.z, W), Math.abs(L.vx || 0) * C.t * C.ppm(q.z, W), W, H));
+        B.lights.forEach((q) => addLight(q, C.blurPx(q.z, W), L.angVx ? L.angVx * C.t * k : Math.abs(L.vx || 0) * C.t * C.ppm(q.z, W), W, H));
       }
       // tremurul aparatului (afectează toată imaginea)
       const sh = C.shakePx(W);
@@ -325,5 +334,5 @@
     return { render, hit };
   }
 
-  LC.engine = { SENSORS, SENSOR_ORDER, AP, SH, ISO, apN, shT, isoV, maxApIdx, minFocus, FOCAL_MIN, FOCAL_MAX, cam, sceneOf, condOf, evScene, createRenderer };
+  LC.engine = { SENSORS, SENSOR_ORDER, AP, SH, ISO, ND, apN, shT, isoV, maxApIdx, minFocus, FOCAL_MIN, FOCAL_MAX, cam, sceneOf, condOf, evScene, createRenderer };
 })();

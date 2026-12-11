@@ -506,5 +506,7 @@
   })();
 
   LC.SCENES = { portret: portrait, strada: street, interior, concert, noapte: night, fotbal: football };
+  // uneltele de desen, pentru scenele din js/scenes-extra.js
+  LC.draw = { DEG, rng, hash, rr, ell, fillRR, fillEll, line, poly, vgrad, hgrad, shade, mix, figure, tree, car, building, bands, scatter, skyLayer, cloud };
   LC.SCENE_ORDER = ['portret', 'strada', 'interior', 'concert', 'noapte', 'fotbal'];
 })();

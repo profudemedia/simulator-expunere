@@ -55,6 +55,28 @@
     return { s: v >= part ? 'part' : 'bad', label, msg: L(`Doar ${px(v)} (trebuie ${px(ok)}). Deschide diafragma, folosește o focală mai lungă sau apropie-te de subiect.`, `Only ${px(v)} (it needs ${px(ok)}). Open the aperture, use a longer focal length or get closer to the subject.`) };
   };
   const N = (ro, en) => ({ ro, en });
+  // siluetă: subiectul trebuie să rămână întunecat (media sub ~40 din 255)
+  const silhouette = (ok, part) => (m) => {
+    const v = m.subject ? m.subject.lum : 0; const label = L('Persoana e siluetă', 'The person is a silhouette');
+    if (v <= ok) return { s: 'ok', label, msg: L(`Persoana e aproape neagră (luminozitate ${Math.round(v)} din 255).`, `The person is nearly black (brightness ${Math.round(v)} of 255).`) };
+    return { s: v <= part ? 'part' : 'bad', label, msg: L(`Persoana se vede prea mult (luminozitate ${Math.round(v)} din 255). Expune pentru cer, nu pentru om.`, `The person shows too much (brightness ${Math.round(v)} of 255). Expose for the sky, not the person.`) };
+  };
+  // zone arse: în tot cadrul sau doar pe subiect
+  const clipMax = (ok, part, onSubject, name) => (m) => {
+    const v = 100 * (onSubject ? (m.subject ? m.subject.clip : 0) : m.clip); const label = L(`${name.ro} fără zone arse`, `${name.en} not clipped`);
+    if (v <= ok) return { s: 'ok', label, msg: L(`Zone arse: ${f1(v)} %.`, `Clipped: ${f1(v)} %.`) };
+    return { s: v <= part ? 'part' : 'bad', label, msg: L(`${f1(v)} % din ${onSubject ? 'subiect' : 'imagine'} e ars (alb fără detalii). Expune mai puțin.`, `${f1(v)} % of the ${onSubject ? 'subject' : 'image'} is clipped (white without detail). Expose less.`) };
+  };
+  // difracția: peste f/16 (pe full frame) imaginea se înmoaie, oricât de bine e focalizată
+  const diffraction = (maxN) => (m) => {
+    const N = m.cam.N, label = L('Fără difracție', 'No diffraction');
+    if (N <= maxN * 1.03) return { s: 'ok', label, msg: L(`f/${dec(String(m.apName))}: imaginea rămâne fină.`, `f/${m.apName}: the image stays crisp.`) };
+    return { s: N <= maxN * 1.45 ? 'part' : 'bad', label, msg: L(`La f/${dec(String(m.apName))}, difracția înmoaie toată imaginea. Nu închide mai mult de f/${maxN}: ia lumina din timp, din ISO sau dintr-un filtru ND.`, `At f/${m.apName}, diffraction softens the whole image. Don’t close down beyond f/${maxN}: take the light from the shutter, the ISO or an ND filter.`) };
+  };
+  const tripod = () => (m) => {
+    const label = L('Pe trepied', 'On a tripod');
+    return m.support === 'trepied' ? { s: 'ok', label, msg: L('Aparatul e pe trepied.', 'The camera is on a tripod.') } : { s: 'bad', label, msg: L('Pentru timpi de secunde, aparatul trebuie pus pe trepied.', 'For exposures of seconds, the camera must go on a tripod.') };
+  };
 
   const LIST = [
     { id: 'corect', scene: 'portret', cond: 'amiaza', level: 1,
@@ -101,6 +123,47 @@
       brief: L('Meci în nocturnă. Mingea zboară cu 95 km/h. Trebuie înghețată, fotbalistul clar, expunerea corectă.', 'A night match. The ball flies at 95 km/h. Freeze it, keep the player sharp and get the exposure right.'),
       look: L('Timp foarte scurt, diafragmă deschisă, ISO mare; focalizare pe jucător.', 'A very short shutter, a wide-open aperture, high ISO; focus on the player.'),
       checks: [motionMax(['minge'], 2, 4, N('Mingea', 'The ball')), motionMax(['picior', 'subiect'], 1.2, 2.5, N('Piciorul și corpul', 'The leg and body')), sharp('subiect', N('Fotbalistul', 'The player')), exposure(1 / 3), isoMax(12800, 25600)] },
+    { id: 'zapada-alba', scene: 'zapada', cond: 'soare', level: 2,
+      title: L('Zăpada albă, nu gri', 'White snow, not grey'),
+      brief: L('Pârtie în soare. Imaginea pornește cum ar expune-o exponometrul: zăpada iese gri. Fă zăpada albă (dar nu arsă), iar schiorul să fie clar și înghețat.', 'A ski slope in the sun. The image starts the way the light meter would expose it: the snow comes out grey. Make the snow white (but not clipped), with the skier sharp and frozen.'),
+      look: L('Exponometrul crede că totul e gri mediu. Pe zăpadă, expui cu aproximativ +1½ EV peste ce îți arată.', 'The light meter thinks everything is middle grey. On snow, expose about +1½ EV above what it shows.'),
+      start: { ti: 51, ai: 12, ii: 0 },
+      checks: [exposure(1 / 3), clipMax(1, 4, false, N('Zăpada', 'The snow')), motionMax(['subiect'], 2, 4, N('Schiorul', 'The skier')), sharp('subiect', N('Schiorul', 'The skier')), isoMax(400, 800)] },
+    { id: 'silueta', scene: 'apus', cond: 'apus', level: 2,
+      title: L('Silueta la apus', 'Sunset silhouette'),
+      brief: L('Persoana stă cu spatele la soare. Nu poți păstra și cerul, și fața: alege cerul. Persoana trebuie să devină o siluetă neagră, iar cerul să-și păstreze culorile.', 'The person stands with the sun behind them. You can’t keep both the sky and the face: choose the sky. The person must become a black silhouette, while the sky keeps its colours.'),
+      look: L('Expune pentru cer (exponometrul pe cer, nu pe om). Gama dinamică nu ajunge pentru amândouă.', 'Expose for the sky (the meter on the sky, not the person). The dynamic range isn’t enough for both.'),
+      start: { ti: 30 },
+      checks: [exposure(1 / 3), silhouette(40, 70), clipMax(3, 8, false, N('Cerul', 'The sky')), sharp('subiect', N('Persoana', 'The person')), noShake(1.5)] },
+    { id: 'albina', scene: 'macro', cond: 'soare', level: 3,
+      title: L('Albina, clară la milimetru', 'The bee, sharp to the millimetre'),
+      brief: L('Macro de la 30 cm. Albina și centrul florii (cu câțiva milimetri în spatele ei) trebuie să fie amândouă în zona de claritate, iar pajiștea din spate complet topită. La distanța asta, profunzimea de câmp are câțiva milimetri.', 'Macro from 30 cm. The bee and the flower’s centre (a few millimetres behind it) must both be in the sharp zone, with the meadow behind completely melted. At this distance, the depth of field is a few millimetres.'),
+      look: L('Focalizează între albină și floare, închide diafragma cât să le cuprinzi pe amândouă, apoi recuperează lumina din ISO ca să rămână timpul scurt.', 'Focus between the bee and the flower, close the aperture enough to cover both, then win back the light with ISO so the shutter stays short.'),
+      start: { focus: 0.36, ai: 3 },
+      checks: [sharp('subiect', N('Albina', 'The bee')), sharp('floare', N('Centrul florii', 'The flower’s centre')), bgBlur('pajiste', 40, 20, N('Pajiștea din spate', 'The meadow behind')), motionMax(['subiect'], 1.5, 3, N('Albina', 'The bee')), noShake(1.5), exposure(1 / 3)] },
+    { id: 'salt', scene: 'sala', cond: 'neon', level: 2,
+      title: L('Aruncarea din salt', 'The jump shot'),
+      brief: L('Meci de baschet în sala școlii, la lumina neoanelor. Îngheață jucătorul în aer, cu mingea, fără zgomot de nefolosit.', 'A basketball game in the school gym, under fluorescent lights. Freeze the player in the air, with the ball, without unusable noise.'),
+      look: L('Timp de cel mult 1/500 s, diafragmă deschisă, ISO cât trebuie.', 'A shutter of 1/500 s or shorter, a wide aperture, as much ISO as needed.'),
+      start: { ti: 33, ii: 6 },
+      checks: [motionMax(['subiect'], 1.5, 3, N('Jucătorul', 'The player')), motionMax(['minge'], 3, 6, N('Mingea', 'The ball')), sharp('subiect', N('Jucătorul', 'The player')), noShake(1.5), exposure(1 / 3), isoMax(6400, 12800)] },
+    { id: 'reflector', scene: 'serbare', cond: 'spot', level: 2,
+      title: L('Sub reflector', 'Under the spotlight'),
+      brief: L('Serbarea școlii: un singur reflector pe dansatoare, restul sălii e întuneric. Exponometrul vede mult negru și vrea să lumineze: rochia albă se arde. Păstrează detaliile rochiei și ale feței.', 'The school show: a single spotlight on the dancer, the rest of the hall is dark. The light meter sees lots of black and wants to brighten: the white dress clips. Keep the detail in the dress and the face.'),
+      look: L('Expune sub exponometru; urmărește zonele arse pe rochie.', 'Expose below the meter; watch for clipping on the dress.'),
+      start: { ti: 30, ii: 3 },
+      checks: [exposure(1 / 3), clipMax(2, 6, true, N('Dansatoarea', 'The dancer')), motionMax(['subiect'], 2, 4, N('Dansatoarea', 'The dancer')), sharp('subiect', N('Dansatoarea', 'The dancer')), noShake(1.5), isoMax(6400, 12800)] },
+    { id: 'matase', scene: 'cascada', cond: 'soare', level: 3,
+      title: L('Apă mătăsoasă', 'Silky water'),
+      brief: L('Ziua, cu soare printre copaci. Cascada trebuie să devină mătase (mișcare lungă), iar stâncile și pietrele să rămână perfect clare. Ai nevoie de mai puțină lumină decât îți dă ziua.', 'Daytime, with sun through the trees. The waterfall must turn to silk (a long movement), while the cliff and the stones stay perfectly sharp. You need less light than the day gives you.'),
+      look: L('Trepied, diafragmă închisă (dar nu peste f/16, altfel apare difracția), ISO mic – și un filtru ND, ca să poți ține obturatorul deschis o fracțiune de secundă sau mai mult.', 'A tripod, a closed aperture (but not beyond f/16, or diffraction appears), low ISO – and an ND filter, so you can keep the shutter open for a fraction of a second or more.'),
+      checks: [motionMin(['cascada'], 60, 30, N('Cascada', 'The waterfall')), tripod(), sharp('pietre', N('Pietrele (5 m)', 'The stones (5 m)')), sharp('stanca', N('Stânca (16 m)', 'The cliff (16 m)')), diffraction(16), exposure(1 / 3), isoMax(200, 400)] },
+    { id: 'calea-lactee', scene: 'stele', cond: 'fara-luna', level: 3,
+      title: L('Calea Lactee', 'The Milky Way'),
+      brief: L('Noapte fără lună, departe de oraș. Stelele trebuie să fie puncte (nu dâre), clare la infinit, iar bradul din apropiere tot clar. Expunere corectă, zgomot acceptabil.', 'A moonless night, far from the city. The stars must be points (not trails), sharp at infinity, and the nearby fir tree sharp too. A correct exposure, acceptable noise.'),
+      look: L('Trepied, focală scurtă, diafragmă deschisă, ISO mare. Regula 500: timpul maxim ≈ 500 ÷ focala. Focalizează la hiperfocală.', 'A tripod, a short focal length, a wide aperture, high ISO. The 500 rule: longest shutter ≈ 500 ÷ focal length. Focus at the hyperfocal distance.'),
+      start: { ti: 0, focus: 3, ii: 9, focal: 35 },
+      checks: [motionMax(['cer'], 1.0, 2, N('Stelele', 'The stars')), tripod(), sharp('cer', N('Stelele (infinit)', 'The stars (infinity)')), sharp('copac', N('Bradul (6 m)', 'The fir tree (6 m)')), exposure(1 / 3), isoMax(6400, 12800)] },
   ];
 
   // expunerea contează dublu; cu o verificare ratată complet, verdictul nu poate fi „Reușit”
